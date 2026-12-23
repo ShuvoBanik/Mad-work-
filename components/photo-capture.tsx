@@ -1,8 +1,10 @@
 // components/photo-capture.tsx
 
+import { useIsFocused } from "@react-navigation/native";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as ImagePicker from "expo-image-picker";
 import { useRef, useState } from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { showAlert } from "../services/alert";
 
 interface PhotoCaptureProps {
@@ -18,6 +20,14 @@ export default function PhotoCapture({ value, onChange }: PhotoCaptureProps) {
     const cameraRef = useRef<CameraView>(null);
     const [cameraOpen, setCameraOpen] = useState(false);
     const [isTaking, setIsTaking] = useState(false);
+
+    // Only one camera preview can run at a time, so this one is
+    // switched off while another screen (Scan ID) is on top.
+    const isFocused = useIsFocused();
+
+    // Denied and the OS will not ask again: only Settings can change it.
+    // A web browser has no Settings page that an app can open.
+    const isBlocked = Platform.OS !== "web" && permission !== null && !permission.granted && !permission.canAskAgain;
 
     const openCamera = async () => {
         // 1) Already granted: open the camera straight away
@@ -44,9 +54,10 @@ export default function PhotoCapture({ value, onChange }: PhotoCaptureProps) {
             // base64: true gives us the image as text, so it can travel
             // inside the JSON body of the POST request.
             // A low quality keeps the upload small.
-            const photo = await cameraRef.current.takePictureAsync({ quality: 0.2, base64: true });
+            const photo = await cameraRef.current.takePictureAsync({ quality: 0.2, base64: true, imageType: "jpg" });
             if (photo?.base64) {
-                onChange(`data:image/jpeg;base64,${photo.base64}`);
+                // The web browser already returns a full data URI
+                onChange(photo.base64.startsWith("data:") ? photo.base64 : `data:image/jpeg;base64,${photo.base64}`);
             }
             setCameraOpen(false);
         } catch {
@@ -56,12 +67,28 @@ export default function PhotoCapture({ value, onChange }: PhotoCaptureProps) {
         }
     };
 
+    // Pick an existing picture instead of using the camera
+    const pickFromLibrary = async () => {
+        try {
+            const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.2, base64: true });
+            if (result.canceled) return;
+
+            const asset = result.assets[0];
+            if (asset.base64) {
+                // Same kind of value as the camera: a base64 data URI
+                onChange(`data:${asset.mimeType ?? "image/jpeg"};base64,${asset.base64}`);
+            }
+        } catch {
+            showAlert("Error", "Could not open the photo library. Please try again.");
+        }
+    };
+
     // ── Live camera view ─────────────────────────────────
     if (cameraOpen) {
         return (
             <View style={styles.container}>
                 <Text style={styles.label}>Profile Photo</Text>
-                <CameraView ref={cameraRef} style={styles.camera} facing="front" />
+                {isFocused ? <CameraView ref={cameraRef} style={styles.camera} facing="front" /> : <View style={styles.camera} />}
                 <View style={styles.row}>
                     <Pressable style={[styles.button, styles.primary]} onPress={takePhoto} disabled={isTaking}>
                         {isTaking ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>Capture</Text>}
@@ -90,6 +117,14 @@ export default function PhotoCapture({ value, onChange }: PhotoCaptureProps) {
                     <Pressable style={[styles.button, styles.primary]} onPress={openCamera}>
                         <Text style={styles.primaryText}>{value ? "Retake Photo" : "Take Photo"}</Text>
                     </Pressable>
+                    <Pressable style={[styles.button, styles.secondary]} onPress={pickFromLibrary}>
+                        <Text style={styles.secondaryText}>Choose from Library</Text>
+                    </Pressable>
+                    {isBlocked && (
+                        <Pressable style={[styles.button, styles.secondary]} onPress={() => Linking.openSettings()}>
+                            <Text style={styles.secondaryText}>Open Settings</Text>
+                        </Pressable>
+                    )}
                     {value && (
                         <Pressable style={[styles.button, styles.secondary]} onPress={() => onChange(null)}>
                             <Text style={styles.secondaryText}>Remove</Text>
