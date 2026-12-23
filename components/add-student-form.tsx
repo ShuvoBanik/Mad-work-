@@ -2,8 +2,9 @@
 
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useStudents } from "../context/students-context";
+import { useScan } from "../context/scan-context";
 import { api } from "../services/api";
 import { showAlert } from "../services/alert";
 import { Student } from "../data/students";
@@ -66,6 +67,9 @@ export default function AddStudentForm() {
     // Week 5: the form dispatches to the global context directly
     const { dispatch } = useStudents();
 
+    // Set by the Scan ID screen
+    const { scannedId, setScannedId } = useScan();
+
     // Combined state — all 5 text fields live together
     const [formData, setFormData] = useState<FormData>({
         name: "",
@@ -114,6 +118,14 @@ export default function AddStudentForm() {
         const newErrors = validateForm(formData);
         setErrors(newErrors);
     }, [formData]);
+
+    // Fill the Student ID field when the scanner hands back a value
+    useEffect(() => {
+        if (!scannedId) return;
+        updateField("studentId", scannedId);
+        markTouched("studentId");
+        setScannedId(null);
+    }, [scannedId]);
 
     // Derived value — not state, computed fresh every render
     const isFormValid = Object.keys(errors).length === 0 && formData.name.length > 0 && formData.studentId.length > 0;
@@ -192,15 +204,22 @@ export default function AddStudentForm() {
                 error={getFieldError("name")}
             />
 
-            <FormField
-                label="Student ID"
-                value={formData.studentId}
-                onChangeText={(text) => updateField("studentId", text)}
-                onBlur={() => markTouched("studentId")}
-                placeholder="e.g. 22-12345-1"
-                autoCapitalize="none"
-                error={getFieldError("studentId")}
-            />
+            <View style={styles.idRow}>
+                <View style={styles.idField}>
+                    <FormField
+                        label="Student ID"
+                        value={formData.studentId}
+                        onChangeText={(text) => updateField("studentId", text)}
+                        onBlur={() => markTouched("studentId")}
+                        placeholder="e.g. 22-12345-1"
+                        autoCapitalize="none"
+                        error={getFieldError("studentId")}
+                    />
+                </View>
+                <Pressable style={styles.scanButton} onPress={() => router.push("/scan-id")}>
+                    <Text style={styles.scanButtonText}>Scan ID</Text>
+                </Pressable>
+            </View>
 
             <FormField
                 label="Department"
@@ -243,6 +262,11 @@ const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: "#FFFFFF", padding: 20 },
     heading: { fontSize: 20, fontWeight: "800", color: "#0D1F4E", marginBottom: 4 },
     subheading: { fontSize: 13, color: "#64748B", marginBottom: 24, lineHeight: 19 },
+    idRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+    idField: { flex: 1 },
+    // marginTop lines the button up with the input, below the label
+    scanButton: { marginTop: 24, backgroundColor: "#0D9488", paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10 },
+    scanButtonText: { color: "#FFFFFF", fontWeight: "700", fontSize: 13 },
     button: {
         backgroundColor: "#0D9488",
         borderRadius: 12,
