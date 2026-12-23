@@ -10,7 +10,7 @@ import { showAlert } from "../services/alert";
 import { Student } from "../data/students";
 import FormField from "./form-field";
 import PhotoCapture from "./photo-capture";
-import LocationField from "./location-field";
+import LocationField, { DetectedLocation } from "./location-field";
 
 // Shape of the form's own state — note skillsText is a single
 // string here; it gets split into an array only on submit.
@@ -81,7 +81,7 @@ export default function AddStudentForm() {
 
     // Profile photo as a data URI (null until one is taken)
     const [photo, setPhoto] = useState<string | null>(null);
-    const [location, setLocation] = useState("");
+    const [location, setLocation] = useState<DetectedLocation | null>(null);
 
     // Separate state — unrelated to form field values
     const [errors, setErrors] = useState<FormErrors>({});
@@ -165,7 +165,9 @@ export default function AddStudentForm() {
                 .map((s) => s.trim())
                 .filter((s) => s.length > 0),
             avatarUrl: photo ?? undefined, // undefined: the server picks a default avatar
-            location: location || undefined,
+            location: location?.label,
+            latitude: location?.latitude,
+            longitude: location?.longitude,
         })
             .then(({ data }) => {
                 if (cancelled) return;
@@ -230,7 +232,7 @@ export default function AddStudentForm() {
                 error={getFieldError("department")}
             />
 
-            <LocationField value={location} onChange={setLocation} />
+            <LocationField value={location?.label ?? ""} onChange={setLocation} />
 
             <FormField
                 label="Bio"

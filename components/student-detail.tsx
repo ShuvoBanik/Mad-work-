@@ -1,6 +1,6 @@
 // components/student-detail.tsx
 
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useStudents } from "../context/students-context";
 import { Student } from "../data/students";
 import { api } from "../services/api";
@@ -43,6 +43,15 @@ export default function StudentDetail({ student }: StudentDetailProps) {
         ]);
     };
 
+    // Open the saved coordinates in the maps app or the browser
+    const openInMaps = () => {
+        const url = `https://www.google.com/maps/search/?api=1&query=${student.latitude},${student.longitude}`;
+        Linking.openURL(url).catch(() => showAlert("Error", "Could not open the map."));
+    };
+
+    // != null also covers coordinate 0, which is a valid value
+    const hasCoordinates = student.latitude != null && student.longitude != null;
+
     return (
         <View style={styles.card}>
             {/* Header row: name + department */}
@@ -66,6 +75,12 @@ export default function StudentDetail({ student }: StudentDetailProps) {
                     </View>
                 ))}
             </View>
+
+            {hasCoordinates && (
+                <Pressable style={styles.mapButton} onPress={openInMaps}>
+                    <Text style={styles.mapText}>Open in Maps</Text>
+                </Pressable>
+            )}
 
             {/* Week 5: remove this student from the directory */}
             <Pressable style={styles.removeButton} onPress={handleRemove}>
@@ -147,6 +162,8 @@ const styles = StyleSheet.create({
         color: "#1D4ED8",
         fontWeight: "500",
     },
+    mapButton: { marginTop: 16, paddingVertical: 10, alignItems: "center", borderRadius: 8, backgroundColor: "#0D9488" },
+    mapText: { color: "#FFFFFF", fontSize: 13, fontWeight: "600" },
     removeButton: {
         marginTop: 16,
         paddingVertical: 10,
